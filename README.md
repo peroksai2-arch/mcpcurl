@@ -125,9 +125,18 @@ Supported `expect` keys:
 
 ### `docs`
 
-Generates a Markdown reference with one section per tool, an argument table
+By default, generates a Markdown reference with one section per tool, an argument table
 built from the schema, plus resources and prompts. Commit the output or
 publish it; regenerate in CI to catch drift.
+
+Use `--format json` or `--format yaml` to export the same inventory as
+`list --json` for another generator. The format is independent of the file
+name: omit `-o` to write to stdout.
+
+```bash
+mcpcurl docs "python server.py" --format json
+mcpcurl docs "python server.py" --format yaml -o tools.yaml
+```
 
 ### `read` and `prompt`
 

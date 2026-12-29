@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from enum import Enum
 from pathlib import Path
 from typing import Annotated, Any
 
 import typer
+import yaml
 from rich.console import Console
 from rich.table import Table
 
@@ -265,30 +267,42 @@ def test(
     raise typer.Exit(1 if failed else 0)
 
 
+class DocsFormat(str, Enum):
+    markdown = "markdown"
+    json = "json"
+    yaml = "yaml"
+
+
 @app.command()
 def docs(
     target: TargetArg,
     output: Annotated[
-        Path | None, typer.Option("--output", "-o", help="Write Markdown here instead of stdout")
+        Path | None, typer.Option("--output", "-o", help="Write docs here instead of stdout")
     ] = None,
+    doc_format: Annotated[DocsFormat, typer.Option("--format")] = DocsFormat.markdown,
     transport: TransportOpt = "auto",
     header: HeaderOpt = None,
     env: EnvOpt = None,
     cwd: CwdOpt = None,
     timeout: TimeoutOpt = 30.0,
 ) -> None:
-    """Generate Markdown reference docs for the server's tools, resources and prompts."""
+    """Generate reference docs for the server's tools, resources and prompts."""
 
     async def go() -> str:
         async with connect(_target(target, transport, header, env, cwd), timeout=timeout) as c:
-            return to_markdown(await gather(c))
+            inventory = await gather(c)
+        if doc_format == DocsFormat.json:
+            return json.dumps(inventory.to_dict(), indent=2) + "\n"
+        if doc_format == DocsFormat.yaml:
+            return yaml.safe_dump(inventory.to_dict(), sort_keys=False, allow_unicode=True)
+        return to_markdown(inventory)
 
-    md = _run(go())
+    content = _run(go())
     if output:
-        output.write_text(md, encoding="utf-8")
+        output.write_text(content, encoding="utf-8")
         err.print(f"wrote {output}")
     else:
-        sys.stdout.write(md)
+        sys.stdout.write(content)
 
 
 if __name__ == "__main__":

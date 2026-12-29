@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import yaml
 from typer.testing import CliRunner
 
 from mcpcurl.cli import app
@@ -91,6 +92,26 @@ def test_docs_to_file(server_cmd: str, tmp_path: Path) -> None:
     result = runner.invoke(app, ["docs", server_cmd, "-o", str(out)])
     assert result.exit_code == 0, result.output
     assert out.read_text(encoding="utf-8").startswith("# sample")
+
+
+def test_docs_structured_formats(server_cmd: str, tmp_path: Path) -> None:
+    result = runner.invoke(app, ["docs", server_cmd, "--format", "json"])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)
+    assert data["server"]["name"] == "sample"
+    assert {t["name"] for t in data["tools"]} >= {"add", "echo"}
+
+    out = tmp_path / "TOOLS.yaml"
+    result = runner.invoke(app, ["docs", server_cmd, "--format", "yaml", "-o", str(out)])
+    assert result.exit_code == 0, result.output
+    assert not result.stdout
+    assert yaml.safe_load(out.read_text(encoding="utf-8")) == data
+
+
+def test_docs_unknown_format(server_cmd: str) -> None:
+    result = runner.invoke(app, ["docs", server_cmd, "--format", "csv"])
+    assert result.exit_code == 2
+    assert "markdown" in result.output
 
 
 def test_bad_command_exits_2() -> None:
